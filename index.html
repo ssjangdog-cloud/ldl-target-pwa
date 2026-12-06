@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0f2942">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg">
+<title>목표 LDL 계산기</title>
+<style>
+  :root {
+    --bg: #f4f6f9;
+    --surface: #ffffff;
+    --surface-sub: #f8fafc;
+    --border: #e2e8f0;
+    --text: #0f172a;
+    --text-sub: #475569;
+    --text-muted: #64748b;
+    --accent: #0f2942;
+    --accent-soft: #e8eef5;
+    --accent-text: #ffffff;
+
+    --risk-very-high: #dc2626;
+    --risk-very-high-bg: #fef2f2;
+    --risk-high: #ea580c;
+    --risk-high-bg: #fff7ed;
+    --risk-mod: #d97706;
+    --risk-mod-bg: #fffbeb;
+    --risk-low: #059669;
+    --risk-low-bg: #ecfdf5;
+
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+    --radius: 14px;
+    --shadow: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b1120;
+      --surface: #131c31;
+      --surface-sub: #1a253d;
+      --border: #26334d;
+      --text: #f1f5f9;
+      --text-sub: #cbd5e1;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: #172b45;
+      --accent-text: #0b1120;
+
+      --risk-very-high: #f87171;
+      --risk-very-high-bg: #3b1219;
+      --risk-high: #fb923c;
+      --risk-high-bg: #3b1d0d;
+      --risk-mod: #fbbf24;
+      --risk-mod-bg: #362809;
+      --risk-low: #34d399;
+      --risk-low-bg: #0c2e24;
+
+      --shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    }
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-x: hidden;
+  }
+
+  .app-shell {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 14px 14px calc(28px + env(safe-area-inset-bottom));
+  }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: var(--accent); color: var(--accent-text);
+    display: grid; place-items: center; flex-shrink: 0;
+  }
+  .brand-title { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .brand-sub { font-size: 12px; color: var(--text-muted); margin: 0; }
+
+  .tab-bar {
+    display: inline-flex; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 11px;
+    padding: 3px; gap: 3px; flex-shrink: 0;
+  }
+  .tab-btn {
+    border: 0; background: transparent; color: var(--text-muted);
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 7px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
+  }
+  .tab-btn.active { background: var(--accent); color: var(--accent-text); }
+
+  .main-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 820px) {
+    .main-grid { grid-template-columns: 1.08fr 0.92fr; align-items: start; }
+    .sticky-col { position: sticky; top: 14px; }
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); min-width: 0;
+  }
+  .card + .card { margin-top: 14px; }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 12px;
+  }
+  .card-title { font-size: 14px; font-weight: 700; margin: 0; }
+  .card-hint { font-size: 12px; color: var(--text-muted); }
+
+  .photo-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    border: 1px solid var(--border); background: var(--surface-sub); color: var(--text);
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 10px 12px; border-radius: 10px; cursor: pointer; text-decoration: none;
+  }
+  .btn:active { opacity: 0.75; }
+  .btn-primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  .btn-sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .btn-danger { color: var(--risk-very-high); border-color: rgba(220, 38, 38, 0.3); background: var(--risk-very-high-bg); }
+
+  /* Live Camera */
+  .cam-wrap { margin-top: 12px; display: none; }
+  .cam-wrap.visible { display: block; }
+  .cam-box {
+    position: relative; width: 100%; border-radius: 12px; overflow: hidden;
+    background: #000; border: 1px solid var(--border);
+  }
+  #camVideo { display: block; width: 100%; max-height: 56vh; object-fit: cover; }
+  .cam-controls {
+    display: flex; justify-content: center; gap: 10px; margin-top: 10px;
+  }
+
+  .canvas-wrap { margin-top: 12px; display: none; }
+  .canvas-wrap.visible { display: block; }
+  .canvas-toolbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .canvas-note { font-size: 12px; color: var(--text-muted); }
+  .canvas-box {
+    position: relative; width: 100%; border-radius: 10px; overflow: hidden;
+    border: 1px solid var(--border); background: #000; touch-action: none;
+  }
+  #chartCanvas { display: block; width: 100%; height: auto; cursor: crosshair; }
+
+  .num-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 480px) { .num-grid-3 { grid-template-columns: repeat(3, 1fr); } }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .field label {
+    font-size: 12px; font-weight: 600; color: var(--text-sub);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .field label span.unit { font-weight: 400; color: var(--text-muted); font-size: 11px; }
+  .field input[type="number"], .field input[type="text"], .field input[type="date"] {
+    width: 100%; border: 1px solid var(--border); background: var(--surface-sub);
+    color: var(--text); border-radius: 10px; padding: 9px 11px;
+    font-family: var(--mono); font-size: 15px; font-weight: 600; outline: none;
+  }
+  .field input[type="text"], .field input[type="date"] {
+    font-family: var(--sans); font-size: 14px; font-weight: 500;
+  }
+  .field input:focus { border-color: var(--accent); }
+  .field-highlight input { border-color: var(--accent); background: var(--accent-soft); font-size: 17px; }
+
+  .seg-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .seg-btn {
+    border: 1px solid var(--border); background: var(--surface-sub); color: var(--text-sub);
+    font-family: var(--sans); font-size: 13px; font-weight: 600;
+    padding: 9px; border-radius: 10px; cursor: pointer;
+  }
+  .seg-btn.active { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+
+  .risk-group { margin-bottom: 12px; }
+  .risk-group:last-child { margin-bottom: 0; }
+  .risk-group-label {
+    font-size: 11px; font-weight: 700; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+  .check-list { display: flex; flex-direction: column; gap: 6px; }
+  .check-item {
+    display: flex; align-items: flex-start; gap: 9px; padding: 9px 11px;
+    border: 1px solid var(--border); background: var(--surface-sub);
+    border-radius: 10px; cursor: pointer; user-select: none;
+  }
+  .check-item input[type="checkbox"] {
+    margin: 2px 0 0; width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0;
+  }
+  .check-item.checked { border-color: var(--accent); background: var(--accent-soft); }
+  .check-text { font-size: 13px; font-weight: 500; color: var(--text); }
+  .check-sub { display: block; font-size: 11px; color: var(--text-muted); margin-top: 1px; }
+  .sub-check { margin-left: 20px; margin-top: 4px; display: none; }
+  .sub-check.visible { display: flex; }
+
+  .result-hero { border-radius: 12px; padding: 16px; margin-bottom: 12px; border: 1px solid transparent; }
+  .result-hero.very-high { background: var(--risk-very-high-bg); border-color: rgba(220, 38, 38, 0.25); }
+  .result-hero.high { background: var(--risk-high-bg); border-color: rgba(234, 88, 12, 0.25); }
+  .result-hero.mod { background: var(--risk-mod-bg); border-color: rgba(217, 119, 6, 0.25); }
+  .result-hero.low { background: var(--risk-low-bg); border-color: rgba(5, 150, 105, 0.25); }
+
+  .risk-badge {
+    display: inline-flex; font-size: 12px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px; margin-bottom: 8px; color: #fff;
+  }
+  .very-high .risk-badge { background: var(--risk-very-high); }
+  .high .risk-badge { background: var(--risk-high); }
+  .mod .risk-badge { background: var(--risk-mod); }
+  .low .risk-badge { background: var(--risk-low); }
+
+  .target-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .target-main { font-family: var(--mono); font-size: 32px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .target-unit { font-size: 14px; font-weight: 600; color: var(--text-sub); margin-left: 4px; }
+  .delta-pill {
+    font-family: var(--mono); font-size: 13px; font-weight: 700;
+    padding: 5px 10px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border);
+  }
+  .delta-pill.ok { color: var(--risk-low); }
+  .delta-pill.over { color: var(--risk-very-high); }
+  .result-reason { font-size: 12.5px; color: var(--text-sub); margin-top: 8px; }
+
+  .metrics-list { display: flex; flex-direction: column; gap: 8px; }
+  .metric-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    padding: 8px 10px; background: var(--surface-sub); border-radius: 9px; font-size: 13px;
+  }
+  .metric-label { color: var(--text-sub); }
+  .metric-val { font-family: var(--mono); font-weight: 700; text-align: right; }
+  .note-box {
+    margin-top: 10px; padding: 10px 12px; border-radius: 9px;
+    background: var(--surface-sub); border-left: 3px solid var(--accent);
+    font-size: 12.5px; color: var(--text-sub);
+  }
+
+  .save-row { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 12px; }
+  .toast { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: var(--risk-low); display: none; }
+  .toast.visible { display: block; }
+
+  .records-view { display: none; }
+  .records-view.active { display: block; }
+  .calc-view.hidden { display: none; }
+
+  .records-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .records-toolbar input {
+    flex: 1; min-width: 160px; border: 1px solid var(--border); background: var(--surface);
+    color: var(--text); border-radius: 10px; padding: 9px 12px; font-family: var(--sans); font-size: 14px; outline: none;
+  }
+  .record-list { display: flex; flex-direction: column; gap: 10px; }
+  .record-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 14px; box-shadow: var(--shadow);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .record-info { min-width: 0; flex: 1; }
+  .record-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+  .record-name { font-weight: 700; font-size: 15px; }
+  .record-date { font-size: 12px; color: var(--text-muted); font-family: var(--mono); }
+  .record-nums { font-family: var(--mono); font-size: 13px; color: var(--text-sub); }
+  .record-actions { display: flex; gap: 6px; align-items: center; }
+  .empty-state {
+    text-align: center; padding: 40px 16px; color: var(--text-muted); font-size: 14px;
+    background: var(--surface); border: 1px dashed var(--border); border-radius: var(--radius);
+  }
+  .pill-tag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+  .pill-very-high { background: var(--risk-very-high-bg); color: var(--risk-very-high); }
+  .pill-high { background: var(--risk-high-bg); color: var(--risk-high); }
+  .pill-mod { background: var(--risk-mod-bg); color: var(--risk-mod); }
+  .pill-low { background: var(--risk-low-bg); color: var(--risk-low); }
+
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2v20M2 12h20M6.5 6.5l11 11M17.5 6.5l-11 11"/>
+        </svg>
+      </div>
+      <div>
+        <h1 class="brand-title">목표 LDL 계산기</h1>
+        <p class="brand-sub">KSoLA 제5판 · 라이브 카메라 · 비식별</p>
+      </div>
+    </div>
+    <nav class="tab-bar" aria-label="화면 전환">
+      <button class="tab-btn active" id="tabCalc" type="button">계산 · 촬영</button>
+      <button class="tab-btn" id="tabRecords" type="button">저장 기록 (<span id="recordCount">0</span>)</button>
+    </nav>
+  </header>
+
+  <div class="calc-view" id="calcView">
+    <div class="main-grid">
+      <div>
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">📷 차트 · 검사지 촬영</h2>
+            <span class="card-hint">기기 내 처리 · 외부 전송 없음</span>
+          </div>
+          <div class="photo-actions">
+            <button class="btn btn-primary" id="openCameraBtn" type="button">카메라 바로 켜기</button>
+            <label class="btn" for="galleryInput">사진 불러오기</label>
+          </div>
+          <input id="cameraFallbackInput" type="file" accept="image/*" capture="environment">
+          <input id="galleryInput" type="file" accept="image/*">
+
+          <div class="cam-wrap" id="camWrap">
+            <div class="cam-box">
+              <video id="camVideo" autoplay playsinline muted></video>
+            </div>
+            <div class="cam-controls">
+              <button class="btn btn-primary" id="snapBtn" type="button">📸 촬영하기</button>
+              <button class="btn" id="closeCamBtn" type="button">카메라 닫기</button>
+            </div>
+          </div>
+
+          <div class="canvas-wrap" id="canvasWrap">
+            <div class="canvas-toolbar">
+              <span class="canvas-note">손가락으로 드래그해 이름·차트번호를 가릴 수 있어요</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm" id="undoMaskBtn" type="button">가림 되돌리기</button>
+                <button class="btn btn-sm btn-danger" id="clearPhotoBtn" type="button">사진 닫기</button>
+              </div>
+            </div>
+            <div class="canvas-box">
+              <canvas id="chartCanvas"></canvas>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">🧪 지질 수치 · 기본 정보</h2>
+            <button class="btn btn-sm" id="resetFormBtn" type="button">초기화</button>
+          </div>
+
+          <div class="num-grid" style="margin-bottom:10px;">
+            <div class="field field-highlight">
+              <label for="ldl">LDL-C <span class="unit">mg/dL</span></label>
+              <input id="ldl" type="number" inputmode="decimal" placeholder="145" min="0" max="600">
+            </div>
+            <div class="field">
+              <label for="baseLdl">기저(투약 전) LDL <span class="unit">선택</span></label>
+              <input id="baseLdl" type="number" inputmode="decimal" placeholder="미입력 시 생략" min="0" max="600">
+            </div>
+          </div>
+
+          <div class="num-grid num-grid-3" style="margin-bottom:10px;">
+            <div class="field">
+              <label for="tc">총콜레스테롤 <span class="unit">mg/dL</span></label>
+              <input id="tc" type="number" inputmode="decimal" placeholder="220" min="0" max="1000">
+            </div>
+            <div class="field">
+              <label for="hdl">HDL-C <span class="unit">mg/dL</span></label>
+              <input id="hdl" type="number" inputmode="decimal" placeholder="45" min="0" max="200">
+            </div>
+            <div class="field">
+              <label for="tg">중성지방(TG) <span class="unit">mg/dL</span></label>
+              <input id="tg" type="number" inputmode="decimal" placeholder="160" min="0" max="3000">
+            </div>
+          </div>
+
+          <div class="num-grid">
+            <div class="field">
+              <label>성별</label>
+              <div class="seg-group">
+                <button class="seg-btn active" type="button" data-sex="M" id="sexM">남성</button>
+                <button class="seg-btn" type="button" data-sex="F" id="sexF">여성</button>
+              </div>
+            </div>
+            <div class="field">
+              <label for="age">만 나이 <span class="unit">세</span></label>
+              <input id="age" type="number" inputmode="numeric" placeholder="55" min="1" max="120">
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">📋 심혈관 위험인자</h2>
+            <span class="card-hint">해당 항목 선택</span>
+          </div>
+
+          <div class="risk-group">
+            <div class="risk-group-label" style="color:var(--risk-very-high);">
+              <span class="dot" style="background:var(--risk-very-high);"></span> 초고위험군 (ASCVD · 목표 &lt;55)
+            </div>
+            <div class="check-list">
+              <label class="check-item"><input type="checkbox" id="rfCad"><span class="check-text">관상동맥질환<span class="check-sub">심근경색, 협심증, 급성관상동맥증후군, 스텐트/우회술</span></span></label>
+              <label class="check-item"><input type="checkbox" id="rfStroke"><span class="check-text">허혈성 뇌졸중 · 일과성허혈발작(TIA)</span></label>
+              <label class="check-item"><input type="checkbox" id="rfPad"><span class="check-text">말초동맥질환 (PAD)</span></label>
+            </div>
+          </div>
+
+          <div class="risk-group">
+            <div class="risk-group-label" style="color:var(--risk-high);">
+              <span class="dot" style="background:var(--risk-high);"></span> 고위험군 (목표 &lt;70)
+            </div>
+            <div class="check-list">
+              <label class="check-item"><input type="checkbox" id="rfDm"><span class="check-text">당뇨병</span></label>
+              <label class="check-item sub-check" id="dmSubWrap"><input type="checkbox" id="rfDmComplex"><span class="check-text">표적장기손상 또는 주요 위험인자 3개↑ / 유병기간 ≥10년<span class="check-sub">해당 시 목표 LDL &lt;55 mg/dL 고려</span></span></label>
+              <label class="check-item"><input type="checkbox" id="rfCarotid"><span class="check-text">경동맥질환 (유의한 협착) · 복부대동맥류</span></label>
+            </div>
+          </div>
+
+          <div class="risk-group">
+            <div class="risk-group-label" style="color:var(--risk-mod);">
+              <span class="dot" style="background:var(--risk-mod);"></span> 주요 위험인자 (2개↑ 중등도 &lt;100 / 0~1개 저위험 &lt;130)
+            </div>
+            <div class="check-list">
+              <label class="check-item"><input type="checkbox" id="rfHtn"><span class="check-text">고혈압 또는 항고혈압제 복용</span></label>
+              <label class="check-item"><input type="checkbox" id="rfSmoke"><span class="check-text">현재 흡연</span></label>
+              <label class="check-item"><input type="checkbox" id="rfFamily"><span class="check-text">조기 관상동맥질환 가족력<span class="check-sub">직계 가족 남 &lt;55세, 여 &lt;65세 발병</span></span></label>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div class="sticky-col">
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">🎯 목표 LDL 판정 결과</h2>
+            <span class="card-hint" id="riskCountTag">위험인자 0개</span>
+          </div>
+
+          <div class="result-hero low" id="resultHero">
+            <div class="risk-badge" id="riskBadge">저위험군</div>
+            <div class="target-row">
+              <div>
+                <span style="font-size:12px;color:var(--text-sub);display:block;margin-bottom:2px;">목표 LDL-C</span>
+                <span class="target-main" id="targetVal">&lt; 130</span><span class="target-unit">mg/dL</span>
+              </div>
+              <div class="delta-pill" id="deltaPill">수치 입력 대기</div>
+            </div>
+            <div class="result-reason" id="resultReason">주요 위험인자 1개 이하로 저위험군에 해당합니다.</div>
+          </div>
+
+          <div class="metrics-list">
+            <div class="metric-row" id="baseRow" style="display:none;">
+              <span class="metric-label">기저치 50% 감소 목표</span>
+              <span class="metric-val" id="baseTargetVal">-</span>
+            </div>
+            <div class="metric-row">
+              <span class="metric-label">주요 위험인자 반영 내역</span>
+              <span class="metric-val" id="rfSummaryVal">없음</span>
+            </div>
+            <div class="metric-row" id="nonHdlRow" style="display:none;">
+              <span class="metric-label">Non-HDL-C (목표 &lt;<span id="nonHdlTarget">160</span>)</span>
+              <span class="metric-val" id="nonHdlVal">-</span>
+            </div>
+          </div>
+
+          <div class="note-box" id="clinicalNote">
+            저위험군은 생활습관 교정을 우선 고려하며, LDL-C ≥160 mg/dL 지속 시 약물치료를 검토합니다.
+          </div>
+
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+            <div class="num-grid">
+              <div class="field">
+                <label for="patientAlias">환자 별칭 / 차트번호</label>
+                <input id="patientAlias" type="text" placeholder="예: 홍OO · 62M">
+              </div>
+              <div class="field">
+                <label for="examDate">검사일</label>
+                <input id="examDate" type="date">
+              </div>
+            </div>
+            <div class="save-row">
+              <input id="memoInput" type="text" placeholder="메모 (예: 로수바스타틴 10mg 증량 고려)" style="border:1px solid var(--border);background:var(--surface-sub);color:var(--text);border-radius:10px;padding:9px 11px;font-family:var(--sans);font-size:13.5px;outline:none;">
+              <button class="btn btn-primary" id="saveRecordBtn" type="button">기록 저장</button>
+            </div>
+            <div class="toast" id="saveToast">저장되었습니다.</div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="records-view" id="recordsView">
+    <div class="records-toolbar">
+      <input id="searchInput" type="search" placeholder="별칭, 메모, 위험군 검색...">
+      <button class="btn" id="exportCsvBtn" type="button">CSV 내보내기</button>
+    </div>
+    <div class="record-list" id="recordList"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  const PREFIX = 'ldl_rec_';
+  const $ = id => document.getElementById(id);
+
+  let sex = 'M';
+  let currentImg = null;
+  let masks = [];
+  let isDrawing = false;
+  let startPt = null;
+  let activeDragRect = null;
+  let pendingDeleteId = null;
+  let camStream = null;
+
+  const todayStr = () => {
+    const d = new Date();
+    const off = d.getTimezoneOffset() * 60000;
+    return new Date(d.getTime() - off).toISOString().slice(0, 10);
+  };
+  $('examDate').value = todayStr();
+
+  function switchTab(tab) {
+    const isCalc = tab === 'calc';
+    $('tabCalc').classList.toggle('active', isCalc);
+    $('tabRecords').classList.toggle('active', !isCalc);
+    $('calcView').classList.toggle('hidden', !isCalc);
+    $('recordsView').classList.toggle('active', !isCalc);
+    if (!isCalc) renderRecords();
+  }
+  $('tabCalc').addEventListener('click', () => switchTab('calc'));
+  $('tabRecords').addEventListener('click', () => switchTab('records'));
+
+  document.querySelectorAll('[data-sex]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      sex = btn.dataset.sex;
+      $('sexM').classList.toggle('active', sex === 'M');
+      $('sexF').classList.toggle('active', sex === 'F');
+      recalc();
+    });
+  });
+
+  document.querySelectorAll('.check-item input[type="checkbox"]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      cb.closest('.check-item').classList.toggle('checked', cb.checked);
+      if (cb.id === 'rfDm') {
+        $('dmSubWrap').classList.toggle('visible', cb.checked);
+        if (!cb.checked) {
+          $('rfDmComplex').checked = false;
+          $('rfDmComplex').closest('.check-item').classList.remove('checked');
+        }
+      }
+      recalc();
+    });
+  });
+
+  ['ldl', 'baseLdl', 'tc', 'hdl', 'tg', 'age'].forEach(id => {
+    $(id).addEventListener('input', recalc);
+  });
+
+  // Live Camera + Fallback
+  function stopCam() {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    $('camVideo').srcObject = null;
+    $('camWrap').classList.remove('visible');
+  }
+
+  $('openCameraBtn').addEventListener('click', async () => {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      try {
+        camStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        $('camVideo').srcObject = camStream;
+        $('camWrap').classList.add('visible');
+        return;
+      } catch {}
+    }
+    $('cameraFallbackInput').click();
+  });
+
+  $('closeCamBtn').addEventListener('click', stopCam);
+
+  $('snapBtn').addEventListener('click', () => {
+    const v = $('camVideo');
+    if (!v.videoWidth) return;
+    const tmp = document.createElement('canvas');
+    tmp.width = v.videoWidth;
+    tmp.height = v.videoHeight;
+    tmp.getContext('2d').drawImage(v, 0, 0);
+    const img = new Image();
+    img.onload = () => {
+      currentImg = img;
+      masks = [];
+      stopCam();
+      $('canvasWrap').classList.add('visible');
+      drawCanvas();
+    };
+    img.src = tmp.toDataURL('image/jpeg', 0.92);
+  });
+
+  function loadPhoto(file) {
+    if (!file) return;
+    stopCam();
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        currentImg = img;
+        masks = [];
+        $('canvasWrap').classList.add('visible');
+        drawCanvas();
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  }
+  $('cameraFallbackInput').addEventListener('change', e => loadPhoto(e.target.files[0]));
+  $('galleryInput').addEventListener('change', e => loadPhoto(e.target.files[0]));
+
+  function drawCanvas() {
+    if (!currentImg) return;
+    const canvas = $('chartCanvas');
+    const maxW = 1200;
+    const scale = Math.min(1, maxW / currentImg.width);
+    canvas.width = Math.round(currentImg.width * scale);
+    canvas.height = Math.round(currentImg.height * scale);
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(currentImg, 0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = '#0f172a';
+    masks.forEach(r => ctx.fillRect(r.x, r.y, r.w, r.h));
+    if (activeDragRect) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
+      ctx.fillRect(activeDragRect.x, activeDragRect.y, activeDragRect.w, activeDragRect.h);
+    }
+  }
+
+  function getCanvasPos(ev) {
+    const canvas = $('chartCanvas');
+    const rect = canvas.getBoundingClientRect();
+    const clientX = ev.touches ? ev.touches[0].clientX : ev.clientX;
+    const clientY = ev.touches ? ev.touches[0].clientY : ev.clientY;
+    return {
+      x: ((clientX - rect.left) / rect.width) * canvas.width,
+      y: ((clientY - rect.top) / rect.height) * canvas.height
+    };
+  }
+
+  const canvas = $('chartCanvas');
+  const startMask = ev => {
+    if (!currentImg) return;
+    ev.preventDefault();
+    isDrawing = true;
+    startPt = getCanvasPos(ev);
+    activeDragRect = { x: startPt.x, y: startPt.y, w: 0, h: 0 };
+  };
+  const moveMask = ev => {
+    if (!isDrawing) return;
+    ev.preventDefault();
+    const p = getCanvasPos(ev);
+    activeDragRect = {
+      x: Math.min(startPt.x, p.x),
+      y: Math.min(startPt.y, p.y),
+      w: Math.abs(p.x - startPt.x),
+      h: Math.abs(p.y - startPt.y)
+    };
+    drawCanvas();
+  };
+  const endMask = () => {
+    if (!isDrawing) return;
+    isDrawing = false;
+    if (activeDragRect && activeDragRect.w > 8 && activeDragRect.h > 8) {
+      masks.push(activeDragRect);
+    }
+    activeDragRect = null;
+    drawCanvas();
+  };
+
+  canvas.addEventListener('mousedown', startMask);
+  window.addEventListener('mousemove', moveMask);
+  window.addEventListener('mouseup', endMask);
+  canvas.addEventListener('touchstart', startMask, { passive: false });
+  canvas.addEventListener('touchmove', moveMask, { passive: false });
+  canvas.addEventListener('touchend', endMask);
+
+  $('undoMaskBtn').addEventListener('click', () => { masks.pop(); drawCanvas(); });
+  $('clearPhotoBtn').addEventListener('click', () => {
+    currentImg = null; masks = [];
+    $('cameraFallbackInput').value = '';
+    $('galleryInput').value = '';
+    $('canvasWrap').classList.remove('visible');
+  });
+
+  function computeRisk() {
+    const ldl = parseFloat($('ldl').value);
+    const baseLdl = parseFloat($('baseLdl').value);
+    const tc = parseFloat($('tc').value);
+    const hdl = parseFloat($('hdl').value);
+    const tg = parseFloat($('tg').value);
+    const age = parseFloat($('age').value);
+
+    const ascvd = $('rfCad').checked || $('rfStroke').checked || $('rfPad').checked;
+    const dm = $('rfDm').checked;
+    const dmComplex = $('rfDmComplex').checked;
+    const highOther = $('rfCarotid').checked;
+
+    const rfTags = [];
+    let rfScore = 0;
+
+    if (!isNaN(age) && ((sex === 'M' && age >= 45) || (sex === 'F' && age >= 55))) {
+      rfScore += 1; rfTags.push(`연령(${sex === 'M' ? '남≥45' : '여≥55'})`);
+    }
+    if ($('rfHtn').checked) { rfScore += 1; rfTags.push('고혈압'); }
+    if ($('rfSmoke').checked) { rfScore += 1; rfTags.push('흡연'); }
+    if ($('rfFamily').checked) { rfScore += 1; rfTags.push('가족력'); }
+    if (!isNaN(hdl) && hdl < 40) { rfScore += 1; rfTags.push('저HDL(<40)'); }
+    else if (!isNaN(hdl) && hdl >= 60) { rfScore -= 1; rfTags.push('고HDL(≥60, -1)'); }
+    const netRf = Math.max(0, rfScore);
+
+    let tier = 'low', label = '저위험군', target = 130;
+    let reason = `주요 위험인자 ${netRf}개로 저위험군에 해당합니다.`;
+    let note = '생활습관 교정을 우선 권고하며, LDL-C ≥160 mg/dL 지속 시 약물치료를 고려합니다.';
+
+    if (ascvd) {
+      tier = 'very-high'; label = '초고위험군'; target = 55;
+      reason = '심혈관질환(관상동맥·허혈성 뇌졸중·말초동맥질환) 동반으로 초고위험군입니다.';
+      note = '목표 LDL-C <55 mg/dL와 기저치 대비 50% 이상 감소를 함께 달성해야 합니다.';
+    } else if (dm && dmComplex) {
+      tier = 'very-high'; label = '고위험군 (초고위험 준용)'; target = 55;
+      reason = '당뇨병 + 표적장기손상 또는 주요 위험인자 3개↑/유병기간 ≥10년으로 <55 mg/dL 권고 대상입니다.';
+      note = 'KSoLA 제5판 기준 당뇨병 고위험 인자 동반 시 목표 LDL-C <55 mg/dL까지 적극적 조절을 권고합니다.';
+    } else if (dm || highOther) {
+      tier = 'high'; label = '고위험군'; target = 70;
+      reason = dm ? '당뇨병 환자로 고위험군에 해당합니다.' : '경동맥질환 또는 복부대동맥류 동반으로 고위험군입니다.';
+      note = '목표 LDL-C <70 mg/dL 달성을 위해 중·고강도 스타틴 투약을 고려합니다.';
+    } else if (netRf >= 2) {
+      tier = 'mod'; label = '중등도위험군'; target = 100;
+      reason = `주요 위험인자 ${netRf}개로 중등도위험군에 해당합니다.`;
+      note = '생활습관 교정과 함께 LDL-C ≥130 mg/dL 시 약물치료 시작을 고려합니다.';
+    }
+
+    return { ldl, baseLdl, tc, hdl, tg, age, netRf, rfTags, tier, label, target, reason, note };
+  }
+
+  function recalc() {
+    const r = computeRisk();
+    $('resultHero').className = `result-hero ${r.tier}`;
+    $('riskBadge').textContent = r.label;
+    $('targetVal').textContent = `< ${r.target}`;
+    $('resultReason').textContent = r.reason;
+    $('clinicalNote').textContent = r.note;
+    $('riskCountTag').textContent = `위험인자 ${r.netRf}개`;
+    $('rfSummaryVal').textContent = r.rfTags.length ? r.rfTags.join(', ') : '없음';
+
+    const pill = $('deltaPill');
+    if (isNaN(r.ldl)) {
+      pill.textContent = '수치 입력 대기'; pill.className = 'delta-pill';
+    } else {
+      const diff = Math.round((r.ldl - r.target) * 10) / 10;
+      if (r.ldl < r.target) {
+        pill.textContent = `목표 달성 (${diff} mg/dL)`; pill.className = 'delta-pill ok';
+      } else {
+        pill.textContent = `+${diff} mg/dL 초과`; pill.className = 'delta-pill over';
+      }
+    }
+
+    if (!isNaN(r.baseLdl) && r.baseLdl > 0) {
+      $('baseRow').style.display = 'flex';
+      const half = Math.round(r.baseLdl * 0.5);
+      $('baseTargetVal').textContent = `${half} mg/dL (최종 목표 <${Math.min(r.target, half)})`;
+    } else {
+      $('baseRow').style.display = 'none';
+    }
+
+    if (!isNaN(r.tg) && r.tg >= 200 && !isNaN(r.tc) && !isNaN(r.hdl)) {
+      const nonHdl = Math.round(r.tc - r.hdl);
+      const nonHdlT = r.target + 30;
+      $('nonHdlRow').style.display = 'flex';
+      $('nonHdlTarget').textContent = nonHdlT;
+      $('nonHdlVal').textContent = `${nonHdl} mg/dL (${nonHdl < nonHdlT ? '달성' : `+${nonHdl - nonHdlT} 초과`})`;
+    } else {
+      $('nonHdlRow').style.display = 'none';
+    }
+  }
+
+  $('resetFormBtn').addEventListener('click', () => {
+    ['ldl', 'baseLdl', 'tc', 'hdl', 'tg', 'age', 'patientAlias', 'memoInput'].forEach(id => $(id).value = '');
+    $('examDate').value = todayStr();
+    document.querySelectorAll('.check-item input[type="checkbox"]').forEach(cb => {
+      cb.checked = false;
+      cb.closest('.check-item').classList.remove('checked');
+    });
+    $('dmSubWrap').classList.remove('visible');
+    recalc();
+  });
+
+  $('saveRecordBtn').addEventListener('click', () => {
+    const r = computeRisk();
+    const id = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+    const rec = {
+      id,
+      alias: $('patientAlias').value.trim() || `환자 (${sex}/${isNaN(r.age) ? '-' : r.age + '세'})`,
+      date: $('examDate').value || todayStr(),
+      sex, age: isNaN(r.age) ? null : r.age,
+      ldl: isNaN(r.ldl) ? null : r.ldl, tc: isNaN(r.tc) ? null : r.tc,
+      hdl: isNaN(r.hdl) ? null : r.hdl, tg: isNaN(r.tg) ? null : r.tg,
+      baseLdl: isNaN(r.baseLdl) ? null : r.baseLdl,
+      tier: r.tier, label: r.label, target: r.target, rfTags: r.rfTags,
+      memo: $('memoInput').value.trim(),
+      flags: {
+        cad: $('rfCad').checked, stroke: $('rfStroke').checked, pad: $('rfPad').checked,
+        dm: $('rfDm').checked, dmComplex: $('rfDmComplex').checked, carotid: $('rfCarotid').checked,
+        htn: $('rfHtn').checked, smoke: $('rfSmoke').checked, family: $('rfFamily').checked
+      },
+      createdAt: Date.now()
+    };
+    localStorage.setItem(PREFIX + id, JSON.stringify(rec));
+    updateCount();
+    const toast = $('saveToast');
+    toast.classList.add('visible');
+    setTimeout(() => toast.classList.remove('visible'), 2200);
+  });
+
+  function loadAllRecords() {
+    const arr = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(PREFIX)) {
+        try { arr.push(JSON.parse(localStorage.getItem(k))); } catch {}
+      }
+    }
+    return arr.sort((a, b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+  }
+
+  function updateCount() { $('recordCount').textContent = loadAllRecords().length; }
+
+  function renderRecords() {
+    const q = $('searchInput').value.trim().toLowerCase();
+    const list = loadAllRecords().filter(rec => !q || [rec.alias, rec.label, rec.memo, rec.date].some(v => (v || '').toLowerCase().includes(q)));
+    const el = $('recordList');
+    if (!list.length) {
+      el.innerHTML = `<div class="empty-state">저장된 검사 기록이 없습니다.</div>`;
+      return;
+    }
+    el.innerHTML = list.map(rec => {
+      const ldlStr = rec.ldl !== null ? `LDL ${rec.ldl}` : 'LDL -';
+      const status = rec.ldl !== null ? (rec.ldl < rec.target ? '달성' : `+${Math.round((rec.ldl - rec.target) * 10) / 10}`) : '-';
+      const delLabel = pendingDeleteId === rec.id ? '삭제 확인' : '삭제';
+      return `
+        <div class="record-card">
+          <div class="record-info">
+            <div class="record-top">
+              <span class="record-name">${escapeHtml(rec.alias)}</span>
+              <span class="pill-tag pill-${rec.tier}">${escapeHtml(rec.label)} · &lt;${rec.target}</span>
+              <span class="record-date">${escapeHtml(rec.date || '')}</span>
+            </div>
+            <div class="record-nums">${ldlStr} / 목표 &lt;${rec.target} (${status})${rec.tg !== null ? ` · TG ${rec.tg}` : ''}${rec.hdl !== null ? ` · HDL ${rec.hdl}` : ''}</div>
+            ${rec.memo ? `<div style="font-size:12.5px;color:var(--text-muted);margin-top:4px;">${escapeHtml(rec.memo)}</div>` : ''}
+          </div>
+          <div class="record-actions">
+            <button class="btn btn-sm" type="button" onclick="window.__loadRec('${rec.id}')">불러오기</button>
+            <button class="btn btn-sm btn-danger" type="button" onclick="window.__delRec('${rec.id}')">${delLabel}</button>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+
+  window.__loadRec = id => {
+    try {
+      const rec = JSON.parse(localStorage.getItem(PREFIX + id));
+      if (!rec) return;
+      sex = rec.sex || 'M';
+      $('sexM').classList.toggle('active', sex === 'M');
+      $('sexF').classList.toggle('active', sex === 'F');
+      $('age').value = rec.age ?? '';
+      $('ldl').value = rec.ldl ?? '';
+      $('tc').value = rec.tc ?? '';
+      $('hdl').value = rec.hdl ?? '';
+      $('tg').value = rec.tg ?? '';
+      $('baseLdl').value = rec.baseLdl ?? '';
+      $('patientAlias').value = rec.alias || '';
+      $('examDate').value = rec.date || todayStr();
+      $('memoInput').value = rec.memo || '';
+      const map = { rfCad: 'cad', rfStroke: 'stroke', rfPad: 'pad', rfDm: 'dm', rfDmComplex: 'dmComplex', rfCarotid: 'carotid', rfHtn: 'htn', rfSmoke: 'smoke', rfFamily: 'family' };
+      Object.entries(map).forEach(([elId, key]) => {
+        const cb = $(elId);
+        cb.checked = !!(rec.flags && rec.flags[key]);
+        cb.closest('.check-item').classList.toggle('checked', cb.checked);
+      });
+      $('dmSubWrap').classList.toggle('visible', $('rfDm').checked);
+      recalc();
+      switchTab('calc');
+    } catch {}
+  };
+
+  window.__delRec = id => {
+    if (pendingDeleteId !== id) { pendingDeleteId = id; renderRecords(); return; }
+    localStorage.removeItem(PREFIX + id);
+    pendingDeleteId = null;
+    updateCount(); renderRecords();
+  };
+
+  $('searchInput').addEventListener('input', renderRecords);
+
+  $('exportCsvBtn').addEventListener('click', () => {
+    const rows = loadAllRecords();
+    if (!rows.length) return;
+    const header = ['검사일', '별칭', '성별', '나이', '위험군', '목표LDL', 'LDL', 'TC', 'HDL', 'TG', '위험인자', '메모'];
+    const csvLines = [header.join(',')].concat(rows.map(r => [
+      r.date, r.alias, r.sex, r.age ?? '', r.label, r.target, r.ldl ?? '', r.tc ?? '', r.hdl ?? '', r.tg ?? '',
+      (r.rfTags || []).join('; '), r.memo || ''
+    ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')));
+    const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `ldl_records_${todayStr()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+
+  updateCount();
+  recalc();
+})();
+</script>
+</body>
+</html>
